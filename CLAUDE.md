@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-このリポジトリは RecShelf 用のフォーク。作業の前に [CLAUDE.recshelf.md](CLAUDE.recshelf.md) を読むこと(**PR は作らない**)。
+このリポジトリは RecShelf 用のフォーク(**PR は作らない**)。作業ルール: @CLAUDE.recshelf.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
