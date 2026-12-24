@@ -50,6 +50,7 @@ jobs:
       - name: 単体テスト
         run: ./gradlew :app:testDebugUnitTest
 
+      # ビルドできることの確認だけ。公開リポジトリの Artifacts は誰でも取れるので、APK は置かない(配布は RecShelf が行う)
       - name: APK をビルド
         run: |
           set -euo pipefail
@@ -62,9 +63,3 @@ jobs:
             variant=Debug
           fi
           ./gradlew ":app:assemble$variant"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: komorebi-recshelf-apk
-          path: app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
