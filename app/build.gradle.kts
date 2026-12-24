@@ -8,6 +8,23 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+// RecShelf フォーク: 版番号はビルド日時から作る。
+// configuration cache が有効でも毎回読み直されるように、ValueSource を使う。
+abstract class BuildMinuteSource : ValueSource<Long, ValueSourceParameters.None> {
+    override fun obtain(): Long = System.currentTimeMillis() / 60_000
+}
+
+val buildMinute = providers.of(BuildMinuteSource::class.java) {}.get()
+
+// 2020-01-01T00:00Z からの経過分数。大きくならないと TV 側で更新されない
+val buildVersionCode = (buildMinute - 1_577_836_800L / 60).toInt()
+val buildDateTime: String = java.time.Instant.ofEpochSecond(buildMinute * 60)
+    .atOffset(java.time.ZoneOffset.ofHours(9))
+    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mmxxx"))
+val gitHash: String = providers.exec {
+    commandLine("git", "rev-parse", "--short=7", "HEAD")
+}.standardOutput.asText.get().trim()
+
 android {
     namespace = "com.beeregg2001.komorebi"
     compileSdk = 35
@@ -26,8 +43,8 @@ android {
         applicationId = "com.beeregg2001.Komorebi.recshelf"
         minSdk = 24
         targetSdk = 34
-        versionCode = 19 // 数値を1つ上げる
-        versionName = "1.1.1-Stable"
+        versionCode = buildVersionCode
+        versionName = "1.1.1 ($buildDateTime $gitHash)"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

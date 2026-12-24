@@ -61,4 +61,15 @@ class PositionReportTest {
         q.remove(report(1, 5.0))
         assertEquals(1, q.snapshot().size)
     }
+
+    @Test
+    fun updateEndpointIsDerivedFromReportUrl() {
+        val path = "/api/komorebi/version.json"
+        assertEquals("http://100.64.0.1:8765$path", updateEndpoint("100.64.0.1:8765"))
+        assertEquals("https://pc.example$path", updateEndpoint("https://pc.example/"))
+        assertEquals("http://pc:8765/shelf$path", updateEndpoint("http://pc:8765/shelf/api/playback/report"))
+        assertEquals("http://pc:8765$path", updateEndpoint("http://pc:8765/other/endpoint"))
+        assertNull(updateEndpoint(""))
+        assertNull(updateEndpoint("http://"))
+    }
 }

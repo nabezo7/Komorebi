@@ -103,6 +103,7 @@ fun GeneralSettingsContent(
                 title = "アップデートを確認する",
                 value = when (updateCheckState) {
                     is UpdateState.Checking -> "確認中..."
+                    UpdateState.NotConfigured -> "RecShelf の報告先 (URL) が未設定です"
                     is UpdateState.UpdateAvailable -> "新しいバージョンがあります: ${updateCheckState.versionName}"
                     is UpdateState.Downloading -> "ダウンロード中... ${updateCheckState.progressPercentage}%"
                     is UpdateState.ReadyToInstall -> "インストールの準備ができました"

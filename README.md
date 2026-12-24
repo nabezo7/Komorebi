@@ -22,6 +22,18 @@
 `backend` は録画番組 ID(`video_id`)を持つシステム(`konomitv`・`edcb`・`epgstation`)、`position` と `duration` は秒です。
 2xx が返れば送れたとみなします。400・422 は送り直しません。
 
+## アプリの更新(このフォークの機能)
+
+更新は、上の「視聴位置の報告先 (URL)」の RecShelf から受け取ります。空なら確認しません。
+`GET /api/komorebi/version.json` を読みます(報告先のパスが `/api/playback/report` なら、その手前のパスを引き継ぎます。別のパスなら、ホストとポートだけを使います)。
+
+```json
+{"versionCode": 3670000, "versionName": "1.1.1 (2026-12-24T09:30+09:00 a278198)", "releaseNotes": "変更点", "apkUrl": "komorebi.apk"}
+```
+
+`versionCode` がインストール済みより大きいときに、更新を案内します。`apkUrl` の相対パスは、`version.json` の場所が基準です。
+`versionCode` はビルド日時(2020年からの経過分数)、`versionName` は日時(日本時間)とコミットから、ビルドのたびに作ります。
+
 ---
 
 ## 📥 インストール方法

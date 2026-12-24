@@ -8,12 +8,16 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
+import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.recshelf.updateEndpoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -25,6 +29,8 @@ import javax.inject.Singleton
 sealed class UpdateState {
     object Idle : UpdateState()
     object Checking : UpdateState()
+    /** RecShelf の URL が未設定なので、確認していない */
+    object NotConfigured : UpdateState()
     data class UpdateAvailable(
         val versionName: String,
         val releaseNotes: String,
@@ -38,19 +44,22 @@ sealed class UpdateState {
 
 @Singleton
 class AppUpdater @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val settings: SettingsRepository
 ) {
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
 
     private val client = OkHttpClient()
 
-    // フォーク版の version.json を参照する(本家の APK を更新として案内しないため)
-    private val versionJsonUrl =
-        "https://raw.githubusercontent.com/nabezo7/Komorebi/recshelf/version.json"
-
     // ★ 修正: 引数に receiveBetaUpdates フラグを追加し、デフォルトは false (Stable) とする
     suspend fun checkForUpdates(receiveBetaUpdates: Boolean = false) = withContext(Dispatchers.IO) {
+        // 更新は、設定した RecShelf からだけ受け取る
+        val versionJsonUrl = updateEndpoint(settings.recShelfReportUrl.first())
+        if (versionJsonUrl == null) {
+            _updateState.value = UpdateState.NotConfigured
+            return@withContext
+        }
         _updateState.value = UpdateState.Checking
         try {
             val request = Request.Builder().url(versionJsonUrl).build()
@@ -70,7 +79,10 @@ class AppUpdater @Inject constructor(
                 val latestVersionCode = targetJson.getInt("versionCode")
                 val latestVersionName = targetJson.getString("versionName")
                 val releaseNotes = targetJson.getString("releaseNotes")
-                val apkUrl = targetJson.getString("apkUrl")
+                // 相対パスは、version.json の場所を基準にする
+                val apkUrl = versionJsonUrl.toHttpUrl()
+                    .resolve(targetJson.getString("apkUrl"))?.toString()
+                    ?: throw IllegalArgumentException("apkUrl が不正です")
 
                 val currentVersionCode = getCurrentVersionCode()
 

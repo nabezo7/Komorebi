@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.data.recshelf
 
 import com.google.gson.annotations.SerializedName
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,6 +22,9 @@ data class PositionReport(
 fun formatWatchedAt(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date(millis))
 
+private const val REPORT_PATH = "/api/playback/report"
+private const val UPDATE_PATH = "/api/komorebi/version.json"
+
 /** 入力されたアドレスから、送信先の URL を作る。パスがなければ RecShelf の API のパスを足す。空・不正なら null */
 fun reportEndpoint(input: String): String? {
     val text = input.trim()
@@ -28,5 +32,17 @@ fun reportEndpoint(input: String): String? {
     val rest = text.removePrefix(scheme ?: "").trimEnd('/')
     if (rest.isEmpty() || rest.startsWith("/") || rest.any { it.isWhitespace() }) return null
     val url = (scheme ?: "http://") + rest
-    return if ('/' in rest) url else "$url/api/playback/report"
+    return if ('/' in rest) url else url + REPORT_PATH
+}
+
+/** 視聴位置の報告先の設定から、更新情報(version.json)の URL を作る。空・不正なら null */
+fun updateEndpoint(input: String): String? {
+    val url = reportEndpoint(input)?.toHttpUrlOrNull() ?: return null
+    val text = url.toString()
+    val base = if (url.encodedPath.endsWith(REPORT_PATH)) {
+        text.substringBefore('?').removeSuffix(REPORT_PATH) // RecShelf がサブパスにある場合を残す
+    } else {
+        "${url.scheme}://${url.toUrl().authority}" // 報告先が別のパスなら、ホストとポートだけを使う
+    }
+    return base + UPDATE_PATH
 }
