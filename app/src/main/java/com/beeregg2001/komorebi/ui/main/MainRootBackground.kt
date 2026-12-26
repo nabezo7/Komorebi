@@ -55,6 +55,7 @@ fun MainRootBackground(
     safeTabIndex: Int,
     isSyncingInitial: Boolean,
     backgroundBrush: Brush,
+    isUpdateDialogOpen: Boolean,
     onExitApp: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -76,8 +77,10 @@ fun MainRootBackground(
     // これが漏れていると、パネル表示中も背面のホーム画面がフォーカス可能なままになり、
     // ホーム側の「フォーカス迷子検知」がパネルからフォーカスを奪い返してしまう
     // (パネルは表示されたままキー操作だけ背面画面に効く操作不能状態になる)。
+    // 「アップデートのお知らせ」(MainRootDialogs側で描画)も同じ。ダイアログ側もフォーカスを取り返すため、
+    // 封鎖しないと、ホーム画面との間でフォーカスの奪い合いが続き、リモコンの操作が効きにくくなる。
     val isBackgroundFocusBlocked =
-        isFullScreenPlayerVisible || state.isSettingsOpen || state.isAiConciergeOpen
+        isFullScreenPlayerVisible || state.isSettingsOpen || state.isAiConciergeOpen || isUpdateDialogOpen
 
     Box(
         modifier = Modifier
@@ -325,6 +328,7 @@ fun MainRootBackground(
                         onAiReturnConsumed = { state.aiFocusReturnTick = 0 },
                         // ★ 追加: AIコンシェルジュパネル表示中はフォーカス自動復帰・戻るキー処理を止める
                         isAiConciergeOpen = state.isAiConciergeOpen,
+                        isUpdateDialogOpen = isUpdateDialogOpen,
                         // プレイヤー表示中はホーム画面が見えないため、定期取得を止めさせる
                         isPlayerActiveFullScreen = isFullScreenPlayerVisible
                     )

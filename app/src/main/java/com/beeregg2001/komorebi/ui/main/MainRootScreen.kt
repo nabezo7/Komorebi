@@ -31,6 +31,7 @@ import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.getSeasonalBackgroundBrush
+import com.beeregg2001.komorebi.util.UpdateState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -600,6 +601,7 @@ fun MainRootScreen(
                         safeTabIndex = safeTabIndex,
                         isSyncingInitial = isSyncingInitial,
                         backgroundBrush = backgroundBrush,
+                        isUpdateDialogOpen = updateState is UpdateState.UpdateAvailable,
                         onExitApp = onExitApp
                     )
 
