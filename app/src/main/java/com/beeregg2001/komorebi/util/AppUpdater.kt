@@ -1,13 +1,18 @@
 package com.beeregg2001.komorebi.util
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.IntentSender
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.util.Log
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.recshelf.updateEndpoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,7 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -113,39 +118,12 @@ class AppUpdater @Inject constructor(
             val body = response.body ?: throw Exception("レスポンスが空です")
             val contentLength = body.contentLength()
 
-            // 外部キャッシュディレクトリ（アンインストール時に消え、FileProviderで共有しやすい場所）
-            val updateFile = File(context.externalCacheDir, "update.apk")
-            if (updateFile.exists()) updateFile.delete()
+            // 以前の方式(インストール画面にファイルを渡す)で残った APK を片付ける
+            context.externalCacheDir?.let { File(it, "update.apk").delete() }
 
-            val inputStream = body.byteStream()
-            val outputStream = FileOutputStream(updateFile)
-            val buffer = ByteArray(8 * 1024)
-            var bytesCopied: Long = 0
-            var bytes = inputStream.read(buffer)
-
-            var lastProgress = 0
-
-            while (bytes >= 0) {
-                outputStream.write(buffer, 0, bytes)
-                bytesCopied += bytes
-
-                val progress = ((bytesCopied * 100) / contentLength).toInt()
-                // 1%刻みでFlowを更新する（UIの描画負荷軽減のため）
-                if (progress > lastProgress) {
-                    _updateState.value = UpdateState.Downloading(progress)
-                    lastProgress = progress
-                }
-
-                bytes = inputStream.read(buffer)
+            body.byteStream().use { input ->
+                installFromStream(input, contentLength)
             }
-
-            outputStream.flush()
-            outputStream.close()
-            inputStream.close()
-
-            _updateState.value = UpdateState.ReadyToInstall
-            installApk(updateFile)
-
         } catch (e: Exception) {
             Log.e("AppUpdater", "Download failed", e)
             _updateState.value =
@@ -153,23 +131,109 @@ class AppUpdater @Inject constructor(
         }
     }
 
-    private fun installApk(apkFile: File) {
+    /**
+     * APK を、ダウンロードしながら Android のインストールのセッションに書き込み、確定する。
+     *
+     * ファイルをインストール画面に渡す方式(ACTION_VIEW)では、画面側が APK 全体をコピーする。
+     * APK が大きいため、TV では応答なし(ANR)と判定され、確認画面が出た直後に OS に強制終了されていた。
+     * 先に書き込みを終えておけば、インストール画面は確認を出すだけで済む。
+     */
+    private fun installFromStream(input: InputStream, contentLength: Long) {
+        val installer = context.packageManager.packageInstaller
+        // 途中で終わった前回のセッションを片付ける(書きかけの APK が残るため)
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        if (contentLength > 0) params.setSize(contentLength)
+
+        val sessionId = installer.createSession(params)
         try {
-            val authority = "${context.packageName}.fileprovider"
-            val apkUri: Uri = FileProvider.getUriForFile(context, authority, apkFile)
+            installer.openSession(sessionId).use { session ->
+                session.openWrite("update.apk", 0, contentLength).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var bytesCopied = 0L
+                    var lastProgress = 0
+                    var bytes = input.read(buffer)
+                    while (bytes >= 0) {
+                        output.write(buffer, 0, bytes)
+                        bytesCopied += bytes
+                        // 1%刻みでFlowを更新する（UIの描画負荷軽減のため）
+                        if (contentLength > 0) {
+                            val progress = ((bytesCopied * 100) / contentLength).toInt()
+                            if (progress > lastProgress) {
+                                _updateState.value = UpdateState.Downloading(progress)
+                                lastProgress = progress
+                            }
+                        }
+                        bytes = input.read(buffer)
+                    }
+                    session.fsync(output)
+                }
 
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                _updateState.value = UpdateState.ReadyToInstall
+                registerInstallReceiver()
+                session.commit(installStatusSender(sessionId))
             }
-            context.startActivity(intent)
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(sessionId) }
+            throw e
+        }
+    }
 
-            // インストール画面を開いたら状態をIdleに戻す
+    private val installStatusAction = "${context.packageName}.INSTALL_STATUS"
+    private var isInstallReceiverRegistered = false
+
+    /** インストールの経過を受け取る。確認が必要なら、確認画面を開く */
+    private val installReceiver = object : BroadcastReceiver() {
+        override fun onReceive(receiverContext: Context, intent: Intent) {
+            when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> openConfirmation(intent)
+                // 確認画面で取り消したときは、エラーにしない
+                PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED ->
+                    _updateState.value = UpdateState.Idle
+
+                else -> {
+                    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    Log.e("AppUpdater", "Install failed: status=$status message=$message")
+                    _updateState.value =
+                        UpdateState.Error("インストールに失敗しました: ${message ?: "status=$status"}")
+                }
+            }
+        }
+    }
+
+    private fun openConfirmation(statusIntent: Intent) {
+        try {
+            val confirmation = IntentCompat.getParcelableExtra(
+                statusIntent, Intent.EXTRA_INTENT, Intent::class.java
+            ) ?: throw IllegalStateException("確認画面の情報がありません")
+            context.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+            // 確認画面を開いたら状態をIdleに戻す
             _updateState.value = UpdateState.Idle
         } catch (e: Exception) {
-            Log.e("AppUpdater", "Install failed", e)
+            Log.e("AppUpdater", "Install confirmation failed", e)
             _updateState.value = UpdateState.Error("インストーラーの起動に失敗しました")
         }
+    }
+
+    private fun registerInstallReceiver() {
+        if (isInstallReceiverRegistered) return
+        ContextCompat.registerReceiver(
+            context, installReceiver, IntentFilter(installStatusAction),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        isInstallReceiverRegistered = true
+    }
+
+    private fun installStatusSender(sessionId: Int): IntentSender {
+        // 結果は Android が Intent に書き足すので、変更できる PendingIntent にする(宛先は自分のアプリだけ)
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val intent = Intent(installStatusAction).setPackage(context.packageName)
+        return PendingIntent.getBroadcast(
+            context, sessionId, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable
+        ).intentSender
     }
 
     private fun getCurrentVersionCode(): Long {
