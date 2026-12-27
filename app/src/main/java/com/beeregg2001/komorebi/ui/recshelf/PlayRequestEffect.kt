@@ -27,6 +27,7 @@ private const val FETCH_RETRY_MS = 2_000L
  *
  * @param isReady ホーム画面を出せる状態か(起動時のデータの読み込みが終わったか)
  * @param fetchProgram 録画番組 ID から番組を取る
+ * @param clearRecordSearch 録画の一覧の絞り込みを解く(一覧を閉じるときに呼ぶ)
  * @param onStarted 頼まれた録画の再生画面を出した
  * @param onHandled 依頼の処理が終わった(再生を始めた・あきらめた)
  */
@@ -40,6 +41,7 @@ fun PlayRequestEffect(
     fetchProgram: suspend (Int) -> Result<RecordedProgram>,
     closeSettings: () -> Unit,
     closeAiConcierge: () -> Unit,
+    clearRecordSearch: () -> Unit,
     onStarted: (PlayRequest) -> Unit,
     onHandled: (PlayRequest) -> Unit
 ) {
@@ -48,6 +50,7 @@ fun PlayRequestEffect(
     val currentBackendType by rememberUpdatedState(backendType)
     val currentWatchHistory by rememberUpdatedState(watchHistory)
     val currentCloseSettings by rememberUpdatedState(closeSettings)
+    val currentClearRecordSearch by rememberUpdatedState(clearRecordSearch)
     val currentCloseAiConcierge by rememberUpdatedState(closeAiConcierge)
 
     LaunchedEffect(request) {
@@ -97,6 +100,7 @@ fun PlayRequestEffect(
                 state.selectedSmbItem = null
                 repeat(2) { withFrameNanos { } }
             }
+            if (state.isRecordListOpen || state.isSeriesListOpen) currentClearRecordSearch()
             state.openRecorded(program, resumePositionMs(program, currentWatchHistory))
         }
         onStarted(request)
@@ -136,6 +140,15 @@ private fun MainRootState.closeForeground() {
     isEpgJumpMenuOpen = false
 }
 
+/** 再生から戻ったときに、ホームの「録画の視聴履歴」から再開できるよう、プレイヤーの裏をホームにしておく */
+private fun MainRootState.showHome() {
+    isRecordListOpen = false
+    isSeriesListOpen = false
+    openedSeriesTitle = null
+    isSmbLibraryOpen = false
+    currentTabIndex = 0
+}
+
 private fun MainRootState.openRecorded(program: RecordedProgram, positionMs: Long) {
     isPlayerMiniListOpen = false
     playerIsSubMenuOpen = false
@@ -146,6 +159,8 @@ private fun MainRootState.openRecorded(program: RecordedProgram, positionMs: Lon
     selectedProgram = program
     lastSelectedProgramId = program.id.toString()
     lastSelectedChannelId = null
+    requestedProgramId = program.id.toString()
+    showHome()
     lastPlayedRecordingId = program.id
     showPlayerControls = true
     isReturningFromPlayer = false

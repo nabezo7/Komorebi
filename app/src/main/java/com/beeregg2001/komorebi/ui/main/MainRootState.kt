@@ -95,6 +95,9 @@ class MainRootState {
     var lastSelectedProgramId by mutableStateOf<String?>(null)
     var isReturningFromPlayer by mutableStateOf(false)
 
+    // RecShelf フォーク: 専用リンクで再生した録画番組 ID(戻ったときに、視聴履歴のカードへフォーカスする)
+    var requestedProgramId by mutableStateOf<String?>(null)
+
     // プロ野球特化モードのフラグ
     var isBaseballMode by mutableStateOf(false)
 

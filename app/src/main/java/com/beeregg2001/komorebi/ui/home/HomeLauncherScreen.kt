@@ -34,6 +34,7 @@ import com.beeregg2001.komorebi.ColdStartDiag
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.ui.epg.EpgNavigationContainer
+import com.beeregg2001.komorebi.ui.recshelf.focusHistoryCard
 import com.beeregg2001.komorebi.ui.reserve.ReserveListScreen
 import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
@@ -182,7 +183,9 @@ fun HomeLauncherScreen(
     // フルスクリーンのプレイヤーが手前に出ている間は true。
     // ホーム画面はプレイヤー表示中も(スクロール位置とフォーカスを保つため)
     // Compose ツリーに残り続けるので、見えていない間の定期通信を明示的に止める。
-    isPlayerActiveFullScreen: Boolean = false
+    isPlayerActiveFullScreen: Boolean = false,
+    // RecShelf フォーク: 直前の再生が専用リンクで始めたものなら、その録画番組 ID
+    requestedProgramId: String? = null
 ) {
     // ★ 追加(診断用): コールドブート計測用。詳細はhandleUiReady定義箇所を参照。
     var hasLoggedFirstUiReady by remember { mutableStateOf(false) }
@@ -353,7 +356,12 @@ fun HomeLauncherScreen(
             if (currentTabName != "ライブ" && currentTabName != "ビデオ") {
                 val section = homeViewModel.lastClickedSection
                 val itemId = homeViewModel.lastClickedItemId
-                if (currentTabName == "ホーム" && section != null && itemId != null) {
+                if (currentTabName == "ホーム" && requestedProgramId != null) {
+                    // フォーカスの復元を始めると、このエフェクトは取り消されるため、別に起動する
+                    scope.launch {
+                        focusHistoryCard(requestedProgramId, homeViewModel, ticketManager) { ui.topNavHasFocus }
+                    }
+                } else if (currentTabName == "ホーム" && section != null && itemId != null) {
                     ticketManager.issueForHomeRestore(section, itemId)
                 } else if (currentTabName == "番組表" || currentTabName == "録画予約") {
                     if (currentTabName == "番組表") {
