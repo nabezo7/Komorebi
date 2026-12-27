@@ -310,6 +310,7 @@ fun MainRootBackground(
                         },
                         lastPlayerChannelId = state.lastSelectedChannelId,
                         lastPlayerProgramId = state.lastSelectedProgramId,
+                        requestedProgramId = state.requestedProgramId?.takeIf { it == state.lastSelectedProgramId },
                         isSettingsOpen = state.isSettingsOpen,
                         onSettingsToggle = { state.isSettingsOpen = it },
                         isRecordListOpen = state.isRecordListOpen,

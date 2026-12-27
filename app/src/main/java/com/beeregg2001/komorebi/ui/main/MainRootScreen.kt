@@ -540,6 +540,7 @@ fun MainRootScreen(
         fetchProgram = recordViewModel::getRecordedProgram,
         closeSettings = closeSettingsAndRefresh,
         closeAiConcierge = { closeAiConcierge(false) },
+        clearRecordSearch = { recordViewModel.searchRecordings("") },
         onStarted = onPlayRequestStarted,
         onHandled = onPlayRequestHandled
     )
