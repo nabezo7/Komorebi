@@ -46,6 +46,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- RecShelf フォーク: 専用リンク(komorebi-recshelf://play/録画番組ID)で、録画を再生する -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="komorebi-recshelf" android:host="play" />
+            </intent-filter>
         </activity>
     </application>
 
