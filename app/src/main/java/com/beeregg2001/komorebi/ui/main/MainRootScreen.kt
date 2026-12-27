@@ -56,6 +56,7 @@ fun MainRootScreen(
     reserveViewModel: ReserveViewModel = hiltViewModel(),
     aiConciergeViewModel: AiConciergeViewModel = hiltViewModel(),
     playRequest: PlayRequest? = null,
+    onPlayRequestStarted: (PlayRequest) -> Unit = {},
     onPlayRequestHandled: (PlayRequest) -> Unit = {},
     onExitApp: () -> Unit
 ) {
@@ -539,6 +540,7 @@ fun MainRootScreen(
         fetchProgram = recordViewModel::getRecordedProgram,
         closeSettings = closeSettingsAndRefresh,
         closeAiConcierge = { closeAiConcierge(false) },
+        onStarted = onPlayRequestStarted,
         onHandled = onPlayRequestHandled
     )
 

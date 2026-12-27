@@ -27,6 +27,7 @@ private const val FETCH_RETRY_MS = 2_000L
  *
  * @param isReady ホーム画面を出せる状態か(起動時のデータの読み込みが終わったか)
  * @param fetchProgram 録画番組 ID から番組を取る
+ * @param onStarted 頼まれた録画の再生画面を出した
  * @param onHandled 依頼の処理が終わった(再生を始めた・あきらめた)
  */
 @Composable
@@ -39,6 +40,7 @@ fun PlayRequestEffect(
     fetchProgram: suspend (Int) -> Result<RecordedProgram>,
     closeSettings: () -> Unit,
     closeAiConcierge: () -> Unit,
+    onStarted: (PlayRequest) -> Unit,
     onHandled: (PlayRequest) -> Unit
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -97,6 +99,7 @@ fun PlayRequestEffect(
             }
             state.openRecorded(program, resumePositionMs(program, currentWatchHistory))
         }
+        onStarted(request)
         onHandled(request)
     }
 }

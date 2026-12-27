@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,6 +50,19 @@ class PositionReporter @Inject constructor(
         }
     }
 
+    /** 専用リンクで頼まれた録画の再生を始めたことを知らせる。遅れて届いても役に立たないので、溜めない */
+    fun reportStarted(videoId: Int) {
+        scope.launch {
+            val endpoint = startedEndpoint(settings.recShelfReportUrl.first()) ?: return@launch
+            val started = PlaybackStarted(settings.backendType.first().lowercase(), videoId)
+            repeat(STARTED_ATTEMPTS) { attempt ->
+                if (attempt > 0) delay(STARTED_RETRY_MS)
+                val sent = runCatching { sender.post(endpoint, started) }.getOrNull()
+                if (sent != null && sent < 500) return@launch
+            }
+        }
+    }
+
     private suspend fun flush() {
         val endpoint = reportEndpoint(settings.recShelfReportUrl.first())
         if (endpoint == null) {
@@ -60,5 +74,7 @@ class PositionReporter @Inject constructor(
 
     private companion object {
         const val RETRY_MS = 60_000L
+        const val STARTED_ATTEMPTS = 3
+        const val STARTED_RETRY_MS = 3_000L
     }
 }

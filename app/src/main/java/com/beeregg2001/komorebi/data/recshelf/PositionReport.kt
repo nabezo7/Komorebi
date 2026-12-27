@@ -19,10 +19,17 @@ data class PositionReport(
     @SerializedName("watched_at") val watchedAt: String
 )
 
+/** 専用リンクで頼まれた録画の、再生を始めた知らせ。JSON の形は README の「専用リンクでの再生」が正。 */
+data class PlaybackStarted(
+    @SerializedName("backend") val backend: String,
+    @SerializedName("video_id") val videoId: Int
+)
+
 fun formatWatchedAt(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date(millis))
 
 private const val REPORT_PATH = "/api/playback/report"
+private const val STARTED_PATH = "/api/playback/started"
 private const val UPDATE_PATH = "/api/komorebi/version.json"
 
 /** 入力されたアドレスから、送信先の URL を作る。パスがなければ RecShelf の API のパスを足す。空・不正なら null */
@@ -36,7 +43,12 @@ fun reportEndpoint(input: String): String? {
 }
 
 /** 視聴位置の報告先の設定から、更新情報(version.json)の URL を作る。空・不正なら null */
-fun updateEndpoint(input: String): String? {
+fun updateEndpoint(input: String): String? = recShelfEndpoint(input, UPDATE_PATH)
+
+/** 視聴位置の報告先の設定から、再生を始めた知らせの送信先の URL を作る。空・不正なら null */
+fun startedEndpoint(input: String): String? = recShelfEndpoint(input, STARTED_PATH)
+
+private fun recShelfEndpoint(input: String, path: String): String? {
     val url = reportEndpoint(input)?.toHttpUrlOrNull() ?: return null
     val text = url.toString()
     val base = if (url.encodedPath.endsWith(REPORT_PATH)) {
@@ -44,5 +56,5 @@ fun updateEndpoint(input: String): String? {
     } else {
         "${url.scheme}://${url.toUrl().authority}" // 報告先が別のパスなら、ホストとポートだけを使う
     }
-    return base + UPDATE_PATH
+    return base + path
 }

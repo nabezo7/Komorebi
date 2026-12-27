@@ -63,6 +63,16 @@ class PositionReportTest {
     }
 
     @Test
+    fun started_is_sent_to_the_same_server() {
+        val json = Gson().toJsonTree(PlaybackStarted("konomitv", 7)).asJsonObject
+        assertEquals(setOf("backend", "video_id"), json.entrySet().map { it.key }.toSet())
+        val path = "/api/playback/started"
+        assertEquals("http://100.64.0.1:8765$path", startedEndpoint("100.64.0.1:8765"))
+        assertEquals("http://pc:8765/shelf$path", startedEndpoint("http://pc:8765/shelf/api/playback/report"))
+        assertNull(startedEndpoint(""))
+    }
+
+    @Test
     fun updateEndpointIsDerivedFromReportUrl() {
         val path = "/api/komorebi/version.json"
         assertEquals("http://100.64.0.1:8765$path", updateEndpoint("100.64.0.1:8765"))
