@@ -437,7 +437,9 @@ fun MainRootDialogs(
         )
     }
 
-    if (updateState is UpdateState.UpdateAvailable) {
+    // RecShelf フォーク: 録画の再生中は、お知らせを出さずに待つ(専用リンクで起動した直後に、再生をさえぎらないように)
+    val isWatchingRecorded = state.selectedProgram != null && !state.isMiniPlayerMode && !state.isSettingsOpen
+    if (updateState is UpdateState.UpdateAvailable && !isWatchingRecorded) {
         val available = updateState as UpdateState.UpdateAvailable
         RobustUpdateDialog(
             versionName = available.versionName, releaseNotes = available.releaseNotes,

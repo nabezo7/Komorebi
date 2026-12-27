@@ -197,6 +197,9 @@ class RecordViewModel @Inject constructor(
         }
     }
 
+    /** RecShelf フォーク: 専用リンクで頼まれた録画を開くときに使う */
+    suspend fun getRecordedProgram(videoId: Int): Result<RecordedProgram> = recordProvider.getRecordedProgram(videoId)
+
     fun clearProgramDetail() {
         _programDetail.value = null
     }

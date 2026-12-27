@@ -24,8 +24,10 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.ColdStartDiag
+import com.beeregg2001.komorebi.data.recshelf.PlayRequest
 import com.beeregg2001.komorebi.ui.home.LoadingScreen
 import com.beeregg2001.komorebi.ui.live.LivePlayerScreen
+import com.beeregg2001.komorebi.ui.recshelf.PlayRequestEffect
 import com.beeregg2001.komorebi.ui.video.player.VideoPlayerScreen
 import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.ui.theme.AppTheme
@@ -53,6 +55,8 @@ fun MainRootScreen(
     recordViewModel: RecordViewModel,
     reserveViewModel: ReserveViewModel = hiltViewModel(),
     aiConciergeViewModel: AiConciergeViewModel = hiltViewModel(),
+    playRequest: PlayRequest? = null,
+    onPlayRequestHandled: (PlayRequest) -> Unit = {},
     onExitApp: () -> Unit
 ) {
     val context = LocalContext.current
@@ -525,6 +529,18 @@ fun MainRootScreen(
     val isSystemReady =
         ((state.isDataReady && state.isSplashFinished) || (!isSettingsInitialized && state.isSplashFinished)) &&
                 state.hasAppliedStartupTab && (startupChannelSetting == "OFF" || state.hasAppliedStartupChannel)
+
+    PlayRequestEffect(
+        request = playRequest,
+        state = state,
+        isReady = isSystemReady && isSettingsInitialized && !state.showConnectionErrorDialog,
+        backendType = backendType,
+        watchHistory = watchHistory,
+        fetchProgram = recordViewModel::getRecordedProgram,
+        closeSettings = closeSettingsAndRefresh,
+        closeAiConcierge = { closeAiConcierge(false) },
+        onHandled = onPlayRequestHandled
+    )
 
     KomorebiTheme(theme = currentTheme) {
         val colors = KomorebiTheme.colors
