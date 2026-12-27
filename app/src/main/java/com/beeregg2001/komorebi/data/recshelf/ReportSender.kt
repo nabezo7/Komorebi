@@ -27,7 +27,7 @@ class HttpReportSender {
         .build()
 
     /** HTTP の状態コードを返す。つながらないときは例外 */
-    fun post(endpoint: String, report: PositionReport): Int {
+    fun post(endpoint: String, report: Any): Int {
         val body = gson.toJson(report).toRequestBody("application/json; charset=utf-8".toMediaType())
         val request = Request.Builder().url(endpoint).post(body).build()
         return client.newCall(request).execute().use { it.code }

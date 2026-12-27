@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.*
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.data.recshelf.PlayRequest
+import com.beeregg2001.komorebi.data.recshelf.PositionReporter
 import com.beeregg2001.komorebi.data.recshelf.parsePlayLink
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.components.ExitDialog
@@ -19,6 +20,7 @@ import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -31,6 +33,9 @@ class MainActivity : ComponentActivity() {
     private val recordViewModel: RecordViewModel by viewModels()
 
     // RecShelf フォーク: 専用リンクで頼まれた再生(まだ処理していないもの)
+    @Inject
+    lateinit var positionReporter: PositionReporter
+
     private val playRequest = MutableStateFlow<PlayRequest?>(null)
 
     private fun takePlayRequest(intent: Intent?) {
@@ -68,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     homeViewModel = homeViewModel,
                     recordViewModel = recordViewModel,
                     playRequest = requested,
+                    onPlayRequestStarted = { positionReporter.reportStarted(it.videoId) },
                     onPlayRequestHandled = { playRequest.compareAndSet(it, null) },
                     onExitApp = { showExitDialog = true }
                 )
